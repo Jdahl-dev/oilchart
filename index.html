@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crude Load Calc</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & RESET (100% OFFLINE / ZERO EXTERNAL DEPENDENCIES)
+       ========================================================================= */
+    :root {
+      --bg-page: #0a0f1c;
+      --bg-card: #121a2e;
+      --bg-input: #090e1a;
+      --bg-btn: #1e293b;
+      --bg-btn-hover: #2b3a52;
+      --border: #25334d;
+      --border-strong: #384b6e;
+
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.14);
+      --amber-border: rgba(251, 191, 36, 0.45);
+
+      --sky: #38bdf8;
+      --emerald: #34d399;
+      --emerald-solid: #059669;
+      --rose: #fb7185;
+      --rose-solid: #e11d48;
+
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Clean numeric inputs without native browser arrows */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      transition: background-color 0.14s ease, transform 0.08s ease, border-color 0.14s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* =========================================================================
+       2. LAYOUT CONTAINER & HEADER
+       ========================================================================= */
+    .wrap {
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0 14px;
+    }
+
+    .top-bar {
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 0;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .top-bar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .app-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .title-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: var(--amber);
+      box-shadow: 0 0 10px var(--amber);
+      flex-shrink: 0;
+    }
+
+    .btn-garage {
+      background-color: var(--amber);
+      color: #090e1a;
+      font-weight: 800;
+      font-size: 0.9rem;
+      padding: 10px 16px;
+      min-height: 44px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      box-shadow: 0 3px 12px rgba(251, 191, 36, 0.25);
+    }
+    .btn-garage:hover {
+      background-color: #fcd34d;
+    }
+
+    .main-stack {
+      padding-top: 16px;
+      padding-bottom: 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* =========================================================================
+       3. CARDS & INPUT CONTROLS
+       ========================================================================= */
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    }
+    @media (min-width: 600px) {
+      .card {
+        padding: 20px;
+      }
+    }
+
+    .card-heading {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 14px;
+      letter-spacing: -0.01em;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .field-input, .field-select {
+      width: 100%;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 11px 13px;
+      min-height: 48px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .field-input:focus, .field-select:focus {
+      outline: none;
+      border-color: var(--amber);
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18);
+    }
+
+    .select-wrap {
+      position: relative;
+    }
+    .field-select {
+      appearance: none;
+      padding-right: 36px;
+      cursor: pointer;
+    }
+    .select-arrow {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--text-muted);
+    }
+
+    /* Card 1: Rig & Mud/Ice */
+    .rig-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (min-width: 540px) {
+      .rig-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .mud-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .step-btn {
+      background-color: var(--bg-btn);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      min-height: 48px;
+      padding: 0 13px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+    .step-btn:hover:not(:disabled) {
+      background-color: var(--bg-btn-hover);
+    }
+
+    .step-btn.clear-btn {
+      color: var(--emerald);
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+
+    .mud-input {
+      text-align: center;
+      font-size: 1.15rem;
+      color: var(--amber);
+    }
+
+    .summary-strip {
+      margin-top: 14px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .summary-strip strong {
+      color: var(--emerald);
+      font-weight: 800;
+    }
+
+    /* Card 2: Lease Oil Gravity */
+    .gravity-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gravity-stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 240px;
+    }
+
+    .grav-btn {
+      background-color: var(--bg-btn);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      min-width: 58px;
+      min-height: 54px;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+    .grav-btn:hover {
+      background-color: var(--bg-btn-hover);
+    }
+
+    .grav-input {
+      flex: 1;
+      min-width: 90px;
+      background-color: var(--bg-input);
+      border: 2px solid var(--amber);
+      border-radius: 12px;
+      min-height: 54px;
+      text-align: center;
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: var(--amber);
+    }
+    .grav-input:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.22);
+    }
+
+    .density-pill {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      min-height: 54px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      flex: 1 1 140px;
+    }
+    .density-pill-val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.1;
+    }
+    .density-pill-lbl {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Card 3: Barrels to Load */
+    .tanks-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (min-width: 540px) {
+      .tanks-grid {
+        gap: 12px;
+      }
+    }
+
+    .tank-box {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 12px 8px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    @media (min-width: 540px) {
+      .tank-box {
+        padding: 16px 12px;
+      }
+    }
+
+    .tank-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+    }
+    @media (min-width: 540px) {
+      .tank-title {
+        font-size: 0.88rem;
+      }
+    }
+
+    .tank-bbls {
+      font-size: clamp(1.45rem, 5.2vw, 2.35rem);
+      font-weight: 800;
+      line-height: 1.05;
+      color: var(--amber);
+    }
+    .tank-box.t2 .tank-bbls {
+      color: var(--sky);
+    }
+    .tank-box.t3 .tank-bbls {
+      color: var(--emerald);
+    }
+
+    .tank-unit {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .gauge-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .gauge-text {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .gauge-bar-bg {
+      width: 100%;
+      height: 7px;
+      background-color: var(--bg-btn);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .gauge-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .tank-lbs {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+
+    .load-footer {
+      margin-top: 14px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.92rem;
+      font-weight: 800;
+    }
+
+    .footer-total {
+      color: var(--amber);
+    }
+
+    .footer-gross {
+      color: var(--emerald);
+    }
+    .footer-gross.over {
+      color: var(--rose);
+    }
+
+    /* Card 4: Quick Reference Chart (33-55 API) */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background-color: var(--bg-input);
+    }
+
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      font-size: 0.86rem;
+      white-space: nowrap;
+    }
+
+    .ref-table th {
+      background-color: var(--bg-btn);
+      color: var(--text-muted);
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    .ref-table th:first-child,
+    .ref-table td:first-child {
+      text-align: center;
+    }
+
+    .ref-table tbody tr {
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .ref-table tbody tr:last-child {
+      border-bottom: none;
+    }
+    .ref-table tbody tr:nth-child(even) {
+      background-color: rgba(255, 255, 255, 0.02);
+    }
+    .ref-table tbody tr:hover {
+      background-color: #1c2842;
+    }
+    .ref-table tbody tr.selected-row {
+      background-color: var(--amber-bg) !important;
+      outline: 1px solid var(--amber-border);
+    }
+
+    .ref-table td {
+      padding: 10px 10px;
+      color: var(--text-main);
+    }
+
+    .td-api {
+      font-weight: 800;
+      color: var(--amber) !important;
+    }
+    .td-total {
+      font-weight: 800;
+      color: var(--emerald) !important;
+    }
+
+    /* =========================================================================
+       4. TRUCKS & TRAILERS MODAL DRAWER
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background-color: rgba(4, 8, 18, 0.82);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+    @media (min-width: 640px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 620px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px 20px 0 0;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+    @media (min-width: 640px) {
+      .modal-panel {
+        border-radius: 20px;
+        padding: 22px;
+      }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+
+    .modal-section {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--amber);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .btn-mini {
+      padding: 8px 12px;
+      min-height: 38px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      background-color: var(--bg-btn);
+      border: 1px solid var(--border-strong);
+    }
+    .btn-mini:hover:not(:disabled) {
+      background-color: var(--bg-btn-hover);
+    }
+    .btn-mini.add {
+      background-color: rgba(52, 211, 153, 0.16);
+      border-color: rgba(52, 211, 153, 0.4);
+      color: var(--emerald);
+    }
+    .btn-mini.del {
+      color: var(--rose);
+      border-color: rgba(251, 113, 133, 0.35);
+    }
+    .btn-mini.del.confirm {
+      background-color: var(--rose-solid);
+      color: #ffffff;
+      border-color: var(--rose-solid);
+    }
+
+    .select-action-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .comp-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .comp-row-grid {
+      display: grid;
+      grid-template-columns: 96px 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .comp-row-label {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .comp-col-headers {
+      display: grid;
+      grid-template-columns: 96px 1fr 1fr;
+      gap: 8px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .tip-note {
+      font-size: 0.78rem;
+      color: var(--sky);
+      background-color: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 10px;
+      padding: 9px 11px;
+      line-height: 1.35;
+    }
+
+    .modal-footer {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: end;
+      padding-top: 4px;
+    }
+
+    .btn-done {
+      background-color: var(--emerald-solid);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 1rem;
+      padding: 12px 26px;
+      min-height: 48px;
+      border-radius: 12px;
+    }
+    .btn-done:hover {
+      background-color: #10b981;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =======================================================================
+       TOP HEADER
+       ======================================================================= -->
+  <header class="top-bar">
+    <div class="wrap top-bar-inner">
+      <h1 class="app-title">
+        <span class="title-dot" aria-hidden="true"></span>
+        Crude Load Calc
+      </h1>
+      <button type="button" class="btn-garage" id="btnOpenModal">
+        Trucks &amp; Trailers
+      </button>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       MAIN SCREEN (3 CARDS + QUICK REFERENCE CHART)
+       ======================================================================= -->
+  <main class="wrap main-stack">
+
+    <!-- CARD 1: YOUR RIG & MUD/ICE -->
+    <section class="card">
+      <h2 class="card-heading">1. Your Rig &amp; Mud/Ice</h2>
+
+      <div class="rig-grid">
+        <div>
+          <label class="field-label" for="selectTruckMain">Truck</label>
+          <div class="select-wrap">
+            <select id="selectTruckMain" class="field-select"></select>
+            <span class="select-arrow">&#9662;</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="selectTrailerMain">Trailer</label>
+          <div class="select-wrap">
+            <select id="selectTrailerMain" class="field-select"></select>
+            <span class="select-arrow">&#9662;</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label class="field-label" for="inputMudMain">Mud / Ice Buildup (lbs)</label>
+        <div class="mud-row">
+          <button type="button" class="step-btn mono" id="btnMudMinus">-500</button>
+          <input type="number" id="inputMudMain" class="field-input mono mud-input" step="100" min="0" max="20000" />
+          <button type="button" class="step-btn mono" id="btnMudPlus">+500</button>
+          <button type="button" class="step-btn clear-btn" id="btnMudClear">Clear</button>
+        </div>
+      </div>
+
+      <div class="summary-strip mono" id="rigSummaryLine">
+        129,000 permit &minus; 47,500 tare &minus; 0 mud/ice = <strong>81,500 lbs max oil</strong>
+      </div>
+    </section>
+
+    <!-- CARD 2: LEASE OIL GRAVITY -->
+    <section class="card">
+      <h2 class="card-heading">2. Lease Oil Gravity</h2>
+
+      <div class="gravity-bar">
+        <div class="gravity-stepper">
+          <button type="button" class="grav-btn mono" id="btnGravMinus">-0.5</button>
+          <input type="number" id="inputApiGravity" class="grav-input mono" step="0.1" min="15" max="75" aria-label="API Gravity" />
+          <button type="button" class="grav-btn mono" id="btnGravPlus">+0.5</button>
+        </div>
+
+        <div class="density-pill">
+          <span class="density-pill-val mono" id="displayLbsPerBbl">288.6</span>
+          <span class="density-pill-lbl">lbs / bbl</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CARD 3: BARRELS TO LOAD -->
+    <section class="card">
+      <h2 class="card-heading">3. Barrels to Load</h2>
+
+      <div class="tanks-grid">
+        <!-- Tank 1 -->
+        <div class="tank-box t1">
+          <div class="tank-title">Tank 1</div>
+          <div>
+            <div class="tank-bbls mono" id="outT1Bbl">109.8</div>
+            <div class="tank-unit">BBLs</div>
+          </div>
+          <div class="gauge-wrap">
+            <div class="gauge-text mono" id="outT1Pct">87.0%</div>
+            <div class="gauge-bar-bg">
+              <div class="gauge-bar-fill" id="barT1" style="width: 87%; background-color: var(--amber);"></div>
+            </div>
+          </div>
+          <div class="tank-lbs mono" id="outT1Lbs">31,700 lbs</div>
+        </div>
+
+        <!-- Tank 2 -->
+        <div class="tank-box t2">
+          <div class="tank-title">Tank 2</div>
+          <div>
+            <div class="tank-bbls mono" id="outT2Bbl">79.0</div>
+            <div class="tank-unit">BBLs</div>
+          </div>
+          <div class="gauge-wrap">
+            <div class="gauge-text mono" id="outT2Pct">77.2%</div>
+            <div class="gauge-bar-bg">
+              <div class="gauge-bar-fill" id="barT2" style="width: 77.2%; background-color: var(--sky);"></div>
+            </div>
+          </div>
+          <div class="tank-lbs mono" id="outT2Lbs">22,800 lbs</div>
+        </div>
+
+        <!-- Tank 3 (Pup) -->
+        <div class="tank-box t3">
+          <div class="tank-title">Tank 3 (Pup)</div>
+          <div>
+            <div class="tank-bbls mono" id="outT3Bbl">93.6</div>
+            <div class="tank-unit">BBLs</div>
+          </div>
+          <div class="gauge-wrap">
+            <div class="gauge-text mono" id="outT3Pct">78.6%</div>
+            <div class="gauge-bar-bg">
+              <div class="gauge-bar-fill" id="barT3" style="width: 78.6%; background-color: var(--emerald);"></div>
+            </div>
+          </div>
+          <div class="tank-lbs mono" id="outT3Lbs">27,000 lbs</div>
+        </div>
+      </div>
+
+      <div class="load-footer mono">
+        <span class="footer-total" id="footerTotalBbl">Total Load: 282.4 BBL</span>
+        <span class="footer-gross" id="footerEstGross">Est. Gross: 129,000 / 129,000 lbs</span>
+      </div>
+    </section>
+
+    <!-- CARD 4: QUICK REFERENCE CHART (33-55 API) -->
+    <section class="card">
+      <h2 class="card-heading">Quick Reference Chart (33&ndash;55 API)</h2>
+
+      <div class="table-wrap">
+        <table class="ref-table mono">
+          <thead>
+            <tr>
+              <th>API</th>
+              <th>Lbs/BBL</th>
+              <th>Tank 1</th>
+              <th>Tank 2</th>
+              <th>Tank 3</th>
+              <th>Total BBL</th>
+            </tr>
+          </thead>
+          <tbody id="refChartBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =======================================================================
+       TRUCKS & TRAILERS MODAL DRAWER
+       ======================================================================= -->
+  <div class="modal-backdrop hidden" id="garageModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modalTitle">Trucks &amp; Trailers</h2>
+        <button type="button" class="btn-mini" id="btnCloseModalTop">Close</button>
+      </div>
+
+      <!-- TRUCKS SECTION -->
+      <div class="modal-section">
+        <div class="section-top">
+          <span class="section-title">Trucks</span>
+          <button type="button" class="btn-mini add" id="btnAddTruck">+ Add Truck</button>
+        </div>
+
+        <div class="select-action-row">
+          <div class="select-wrap">
+            <select id="selectTruckModal" class="field-select"></select>
+            <span class="select-arrow">&#9662;</span>
+          </div>
+          <button type="button" class="btn-mini del" id="btnDeleteTruck">Delete</button>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <label class="field-label" for="editTruckNumber">Truck Number</label>
+            <input type="text" id="editTruckNumber" class="field-input" placeholder="e.g. Truck #3431" />
+          </div>
+          <div>
+            <label class="field-label" for="editTruckWeight">Empty Weight (lbs)</label>
+            <input type="number" id="editTruckWeight" class="field-input mono" step="50" min="0" max="60000" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TRAILERS SECTION -->
+      <div class="modal-section">
+        <div class="section-top">
+          <span class="section-title">Trailers</span>
+          <button type="button" class="btn-mini add" id="btnAddTrailer">+ Add Trailer</button>
+        </div>
+
+        <div class="select-action-row">
+          <div class="select-wrap">
+            <select id="selectTrailerModal" class="field-select"></select>
+            <span class="select-arrow">&#9662;</span>
+          </div>
+          <button type="button" class="btn-mini del" id="btnDeleteTrailer">Delete</button>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <label class="field-label" for="editTrailerNumber">Trailer Number</label>
+            <input type="text" id="editTrailerNumber" class="field-input" placeholder="e.g. L8673 / L8674" />
+          </div>
+          <div>
+            <label class="field-label" for="editTrailerWeight">Empty Weight (lbs)</label>
+            <input type="number" id="editTrailerWeight" class="field-input mono" step="50" min="0" max="60000" />
+          </div>
+        </div>
+
+        <div class="comp-rows">
+          <div class="comp-col-headers">
+            <span>Compartment</span>
+            <span>Gallons</span>
+            <span>Max Lbs</span>
+          </div>
+
+          <div class="comp-row-grid">
+            <span class="comp-row-label">Tank 1</span>
+            <input type="number" id="editT1Gal" class="field-input mono" step="10" min="100" max="15000" aria-label="Tank 1 Gallons" />
+            <input type="number" id="editT1Max" class="field-input mono" step="100" min="1000" max="60000" aria-label="Tank 1 Max Lbs" />
+          </div>
+
+          <div class="comp-row-grid">
+            <span class="comp-row-label">Tank 2</span>
+            <input type="number" id="editT2Gal" class="field-input mono" step="10" min="100" max="15000" aria-label="Tank 2 Gallons" />
+            <input type="number" id="editT2Max" class="field-input mono" step="100" min="1000" max="60000" aria-label="Tank 2 Max Lbs" />
+          </div>
+
+          <div class="comp-row-grid">
+            <span class="comp-row-label">Tank 3 (Pup)</span>
+            <input type="number" id="editT3Gal" class="field-input mono" step="10" min="100" max="15000" aria-label="Tank 3 Pup Gallons" />
+            <input type="number" id="editT3Max" class="field-input mono" step="100" min="1000" max="60000" aria-label="Tank 3 Pup Max Lbs" />
+          </div>
+        </div>
+
+        <p class="tip-note">
+          Tip: If you only know your combined empty scale weight, put the full empty weight on the trailer and 0 on the truck.
+        </p>
+      </div>
+
+      <!-- PERMIT GROSS LIMIT & DONE -->
+      <div class="modal-footer">
+        <div>
+          <label class="field-label" for="editPermitMax">Permit Gross Limit (lbs)</label>
+          <input type="number" id="editPermitMax" class="field-input mono" step="100" min="50000" max="200000" />
+        </div>
+        <button type="button" class="btn-done" id="btnModalDone">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       APPLICATION LOGIC (100% LOCALSTORAGE PERSISTENCE)
+       ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEYS = {
+        TRUCKS: 'crude_calc_v3_trucks',
+        TRAILERS: 'crude_calc_v3_trailers',
+        PREFS: 'crude_calc_v3_prefs'
+      };
+
+      const DEFAULT_TRUCKS = [
+        { id: 'truck-3431', name: 'Truck #3431', weight: 18500 }
+      ];
+
+      const DEFAULT_TRAILERS = [
+        {
+          id: 'trailer-l8673-l8674',
+          name: 'L8673 / L8674',
+          weight: 29000,
+          tanks: [
+            { gallons: 5300, maxLbs: 31700 },
+            { gallons: 4300, maxLbs: 22000 },
+            { gallons: 5000, maxLbs: 27000 }
+          ]
+        }
+      ];
+
+      const DEFAULT_PREFS = {
+        activeTruckId: 'truck-3431',
+        activeTrailerId: 'trailer-l8673-l8674',
+        permitMax: 129000,
+        mudIce: 0,
+        apiGravity: 40.0
+      };
+
+      let trucks = [];
+      let trailers = [];
+      let prefs = Object.assign({}, DEFAULT_PREFS);
+
+      let confirmDeleteTruck = false;
+      let confirmDeleteTrailer = false;
+      let deleteTimers = {};
+
+      function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function loadState() {
+        try {
+          const savedTrucks = localStorage.getItem(STORAGE_KEYS.TRUCKS);
+          const savedTrailers = localStorage.getItem(STORAGE_KEYS.TRAILERS);
+          const savedPrefs = localStorage.getItem(STORAGE_KEYS.PREFS);
+
+          trucks = savedTrucks ? JSON.parse(savedTrucks) : clone(DEFAULT_TRUCKS);
+          trailers = savedTrailers ? JSON.parse(savedTrailers) : clone(DEFAULT_TRAILERS);
+          prefs = savedPrefs
+            ? Object.assign({}, DEFAULT_PREFS, JSON.parse(savedPrefs))
+            : clone(DEFAULT_PREFS);
+
+          if (!Array.isArray(trucks) || trucks.length === 0) {
+            trucks = clone(DEFAULT_TRUCKS);
+          }
+          if (!Array.isArray(trailers) || trailers.length === 0) {
+            trailers = clone(DEFAULT_TRAILERS);
+          }
+          if (!trucks.some((t) => t.id === prefs.activeTruckId)) {
+            prefs.activeTruckId = trucks[0].id;
+          }
+          if (!trailers.some((t) => t.id === prefs.activeTrailerId)) {
+            prefs.activeTrailerId = trailers[0].id;
+          }
+        } catch (err) {
+          trucks = clone(DEFAULT_TRUCKS);
+          trailers = clone(DEFAULT_TRAILERS);
+          prefs = clone(DEFAULT_PREFS);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.TRUCKS, JSON.stringify(trucks));
+          localStorage.setItem(STORAGE_KEYS.TRAILERS, JSON.stringify(trailers));
+          localStorage.setItem(STORAGE_KEYS.PREFS, JSON.stringify(prefs));
+        } catch (err) {
+          console.error('Storage save error:', err);
+        }
+      }
+
+      function getActiveTruck() {
+        return trucks.find((t) => t.id === prefs.activeTruckId) || trucks[0];
+      }
+
+      function getActiveTrailer() {
+        return trailers.find((t) => t.id === prefs.activeTrailerId) || trailers[0];
+      }
+
+      function fmtInt(n) {
+        return Math.round(Number(n) || 0).toLocaleString('en-US');
+      }
+
+      function fmtOneDec(n) {
+        return (Number(n) || 0).toFixed(1);
+      }
+
+      /* -----------------------------------------------------------------------
+         EXACT API GRAVITY & SMART FILL CALCULATION
+         Priority: Tank 1 first -> Tank 3 (Pup) second -> Tank 2 third
+         Capped by each tank's Max Weight (lbs) AND 95% gallon capacity.
+         ----------------------------------------------------------------------- */
+      function getLbsPerBbl(api) {
+        const safeApi = Math.max(1, Number(api) || 40);
+        return Math.round((49493.3 / (131.5 + safeApi)) * 10) / 10;
+      }
+
+      function calculateLoad(api) {
+        const truck = getActiveTruck();
+        const trailer = getActiveTrailer();
+
+        const permitMax = Math.max(0, Number(prefs.permitMax) || 129000);
+        const truckTare = Math.max(0, Number(truck.weight) || 0);
+        const trailerTare = Math.max(0, Number(trailer.weight) || 0);
+        const totalTare = truckTare + trailerTare;
+        const mudIce = Math.max(0, Number(prefs.mudIce) || 0);
+
+        const maxOilPayload = Math.max(0, permitMax - totalTare - mudIce);
+        const lbsPerBbl = getLbsPerBbl(api);
+
+        // Compute max allowable weight per tank = min(Max Weight lbs, 95% gallon cap weight)
+        const tankLimits = trailer.tanks.map((t) => {
+          const maxGallons = Math.max(1, Number(t.gallons) || 1);
+          const maxBblsFull = maxGallons / 42;
+          const maxBbls95 = maxBblsFull * 0.95;
+          const maxLbsByVolume = maxBbls95 * lbsPerBbl;
+          const maxLbsByRating = Math.max(0, Number(t.maxLbs) || 0);
+
+          return {
+            maxBblsFull,
+            capWeight: Math.min(maxLbsByRating, maxLbsByVolume)
+          };
+        });
+
+        // Fill order: Tank 1 (index 0) -> Tank 3 Pup (index 2) -> Tank 2 (index 1)
+        const allocatedWeight = [0, 0, 0];
+        let remaining = maxOilPayload;
+        const order = [0, 2, 1];
+
+        for (let i = 0; i < order.length; i++) {
+          const idx = order[i];
+          const fill = Math.min(remaining, tankLimits[idx].capWeight);
+          allocatedWeight[idx] = fill;
+          remaining -= fill;
+        }
+
+        const tanks = tankLimits.map((lim, idx) => {
+          const lbs = allocatedWeight[idx];
+          const bbls = lbsPerBbl > 0 ? lbs / lbsPerBbl : 0;
+          const gaugePct = lim.maxBblsFull > 0 ? (bbls / lim.maxBblsFull) * 100 : 0;
+          return { lbs, bbls, gaugePct };
+        });
+
+        const totalBbls = tanks[0].bbls + tanks[1].bbls + tanks[2].bbls;
+        const totalOilLbs = tanks[0].lbs + tanks[1].lbs + tanks[2].lbs;
+        const estGross = totalTare + mudIce + totalOilLbs;
+
+        return {
+          permitMax,
+          totalTare,
+          mudIce,
+          maxOilPayload,
+          lbsPerBbl,
+          tanks,
+          totalBbls,
+          estGross
+        };
+      }
+
+      /* -----------------------------------------------------------------------
+         RENDER UI
+         ----------------------------------------------------------------------- */
+      function renderDropdownsAndInputs() {
+        const truck = getActiveTruck();
+        const trailer = getActiveTrailer();
+
+        // Sync both Main & Modal Truck selects
+        ['selectTruckMain', 'selectTruckModal'].forEach((id) => {
+          const sel = document.getElementById(id);
+          sel.innerHTML = '';
+          trucks.forEach((tr) => {
+            const opt = document.createElement('option');
+            opt.value = tr.id;
+            opt.textContent = `${tr.name} (${fmtInt(tr.weight)} lbs)`;
+            sel.appendChild(opt);
+          });
+          sel.value = truck.id;
+        });
+
+        // Sync both Main & Modal Trailer selects
+        ['selectTrailerMain', 'selectTrailerModal'].forEach((id) => {
+          const sel = document.getElementById(id);
+          sel.innerHTML = '';
+          trailers.forEach((tl) => {
+            const opt = document.createElement('option');
+            opt.value = tl.id;
+            opt.textContent = `${tl.name} (${fmtInt(tl.weight)} lbs)`;
+            sel.appendChild(opt);
+          });
+          sel.value = trailer.id;
+        });
+
+        // Main screen inputs
+        document.getElementById('inputMudMain').value = prefs.mudIce;
+        document.getElementById('inputApiGravity').value = prefs.apiGravity;
+
+        // Modal inputs
+        document.getElementById('editTruckNumber').value = truck.name;
+        document.getElementById('editTruckWeight').value = truck.weight;
+        document.getElementById('btnDeleteTruck').disabled = trucks.length <= 1;
+
+        document.getElementById('editTrailerNumber').value = trailer.name;
+        document.getElementById('editTrailerWeight').value = trailer.weight;
+        document.getElementById('btnDeleteTrailer').disabled = trailers.length <= 1;
+
+        document.getElementById('editT1Gal').value = trailer.tanks[0].gallons;
+        document.getElementById('editT1Max').value = trailer.tanks[0].maxLbs;
+
+        document.getElementById('editT2Gal').value = trailer.tanks[1].gallons;
+        document.getElementById('editT2Max').value = trailer.tanks[1].maxLbs;
+
+        document.getElementById('editT3Gal').value = trailer.tanks[2].gallons;
+        document.getElementById('editT3Max').value = trailer.tanks[2].maxLbs;
+
+        document.getElementById('editPermitMax').value = prefs.permitMax;
+      }
+
+      function renderCalculations() {
+        const plan = calculateLoad(prefs.apiGravity);
+
+        // Card 1 Summary Strip
+        document.getElementById('rigSummaryLine').innerHTML =
+          `${fmtInt(plan.permitMax)} permit &minus; ${fmtInt(plan.totalTare)} tare &minus; ${fmtInt(plan.mudIce)} mud/ice = ` +
+          `<strong>${fmtInt(plan.maxOilPayload)} lbs max oil</strong>`;
+
+        // Card 2 Density Pill
+        document.getElementById('displayLbsPerBbl').textContent = fmtOneDec(plan.lbsPerBbl);
+
+        // Card 3 Compartment Readouts
+        const ids = [
+          { bbl: 'outT1Bbl', pct: 'outT1Pct', bar: 'barT1', lbs: 'outT1Lbs' },
+          { bbl: 'outT2Bbl', pct: 'outT2Pct', bar: 'barT2', lbs: 'outT2Lbs' },
+          { bbl: 'outT3Bbl', pct: 'outT3Pct', bar: 'barT3', lbs: 'outT3Lbs' }
+        ];
+
+        plan.tanks.forEach((t, i) => {
+          document.getElementById(ids[i].bbl).textContent = fmtOneDec(t.bbls);
+          document.getElementById(ids[i].pct).textContent = fmtOneDec(t.gaugePct) + '%';
+          document.getElementById(ids[i].bar).style.width = Math.min(100, Math.max(0, t.gaugePct)).toFixed(1) + '%';
+          document.getElementById(ids[i].lbs).textContent = fmtInt(t.lbs) + ' lbs';
+        });
+
+        // Card 3 Footer
+        document.getElementById('footerTotalBbl').textContent =
+          `Total Load: ${fmtOneDec(plan.totalBbls)} BBL`;
+
+        const grossEl = document.getElementById('footerEstGross');
+        grossEl.textContent = `Est. Gross: ${fmtInt(plan.estGross)} / ${fmtInt(plan.permitMax)} lbs`;
+        grossEl.classList.toggle('over', plan.estGross > plan.permitMax + 1);
+
+        // Card 4 Quick Reference Table (33-55 API)
+        const tbody = document.getElementById('refChartBody');
+        const rows = [];
+        const activeRoundedApi = Math.round(Number(prefs.apiGravity));
+
+        for (let api = 33; api <= 55; api++) {
+          const rowPlan = calculateLoad(api);
+          const isSelected = api === activeRoundedApi;
+          rows.push(
+            `<tr data-api="${api}" class="${isSelected ? 'selected-row' : ''}">` +
+              `<td class="td-api">${api}</td>` +
+              `<td>${fmtOneDec(rowPlan.lbsPerBbl)}</td>` +
+              `<td>${fmtOneDec(rowPlan.tanks[0].bbls)}</td>` +
+              `<td>${fmtOneDec(rowPlan.tanks[1].bbls)}</td>` +
+              `<td>${fmtOneDec(rowPlan.tanks[2].bbls)}</td>` +
+              `<td class="td-total">${fmtOneDec(rowPlan.totalBbls)}</td>` +
+            `</tr>`
+          );
+        }
+        tbody.innerHTML = rows.join('');
+      }
+
+      function syncAll(shouldSave) {
+        if (shouldSave) saveState();
+        renderDropdownsAndInputs();
+        renderCalculations();
+      }
+
+      /* -----------------------------------------------------------------------
+         EVENT HANDLERS
+         ----------------------------------------------------------------------- */
+      function bindEvents() {
+        // Truck dropdowns (Main & Modal)
+        function onSelectTruck(e) {
+          prefs.activeTruckId = e.target.value;
+          syncAll(true);
+        }
+        document.getElementById('selectTruckMain').addEventListener('change', onSelectTruck);
+        document.getElementById('selectTruckModal').addEventListener('change', onSelectTruck);
+
+        // Trailer dropdowns (Main & Modal)
+        function onSelectTrailer(e) {
+          prefs.activeTrailerId = e.target.value;
+          syncAll(true);
+        }
+        document.getElementById('selectTrailerMain').addEventListener('change', onSelectTrailer);
+        document.getElementById('selectTrailerModal').addEventListener('change', onSelectTrailer);
+
+        // Mud / Ice Controls
+        function setMud(val) {
+          prefs.mudIce = Math.max(0, Math.round(val));
+          syncAll(true);
+        }
+        document.getElementById('btnMudMinus').addEventListener('click', () => setMud(prefs.mudIce - 500));
+        document.getElementById('btnMudPlus').addEventListener('click', () => setMud(prefs.mudIce + 500));
+        document.getElementById('btnMudClear').addEventListener('click', () => setMud(0));
+        document.getElementById('inputMudMain').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (Number.isFinite(val) && val >= 0) {
+            prefs.mudIce = val;
+            saveState();
+            renderCalculations();
+          }
+        });
+
+        // API Gravity Controls
+        function setGravity(val) {
+          const clamped = Math.min(75, Math.max(15, val));
+          prefs.apiGravity = Math.round(clamped * 10) / 10;
+          syncAll(true);
+        }
+        document.getElementById('btnGravMinus').addEventListener('click', () => setGravity(prefs.apiGravity - 0.5));
+        document.getElementById('btnGravPlus').addEventListener('click', () => setGravity(prefs.apiGravity + 0.5));
+        document.getElementById('inputApiGravity').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (Number.isFinite(val) && val >= 10 && val <= 80) {
+            prefs.apiGravity = val;
+            saveState();
+            renderCalculations();
+          }
+        });
+
+        // Quick Reference Table Row Click
+        document.getElementById('refChartBody').addEventListener('click', (e) => {
+          const row = e.target.closest('tr[data-api]');
+          if (!row) return;
+          setGravity(Number(row.getAttribute('data-api')));
+        });
+
+        // Modal Open / Close
+        const modal = document.getElementById('garageModal');
+        function openModal() {
+          renderDropdownsAndInputs();
+          modal.classList.remove('hidden');
+        }
+        function closeModal() {
+          modal.classList.add('hidden');
+          syncAll(true);
+        }
+        document.getElementById('btnOpenModal').addEventListener('click', openModal);
+        document.getElementById('btnCloseModalTop').addEventListener('click', closeModal);
+        document.getElementById('btnModalDone').addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal();
+        });
+
+        // Modal: Add / Edit / Delete Truck
+        document.getElementById('btnAddTruck').addEventListener('click', () => {
+          const newId = 'truck-' + Date.now();
+          trucks.push({
+            id: newId,
+            name: 'Truck #' + (3431 + trucks.length),
+            weight: 18500
+          });
+          prefs.activeTruckId = newId;
+          syncAll(true);
+          document.getElementById('editTruckNumber').focus();
+        });
+
+        document.getElementById('btnDeleteTruck').addEventListener('click', (e) => {
+          if (trucks.length <= 1) return;
+          const btn = e.currentTarget;
+          if (!confirmDeleteTruck) {
+            confirmDeleteTruck = true;
+            btn.textContent = 'Confirm?';
+            btn.classList.add('confirm');
+            clearTimeout(deleteTimers.truck);
+            deleteTimers.truck = setTimeout(() => {
+              confirmDeleteTruck = false;
+              btn.textContent = 'Delete';
+              btn.classList.remove('confirm');
+            }, 3000);
+            return;
+          }
+          clearTimeout(deleteTimers.truck);
+          confirmDeleteTruck = false;
+          btn.textContent = 'Delete';
+          btn.classList.remove('confirm');
+
+          trucks = trucks.filter((t) => t.id !== prefs.activeTruckId);
+          prefs.activeTruckId = trucks[0].id;
+          syncAll(true);
+        });
+
+        document.getElementById('editTruckNumber').addEventListener('input', (e) => {
+          const truck = getActiveTruck();
+          truck.name = e.target.value || 'Truck';
+          saveState();
+          ['selectTruckMain', 'selectTruckModal'].forEach((id) => {
+            const opt = document.querySelector(`#${id} option[value="${truck.id}"]`);
+            if (opt) opt.textContent = `${truck.name} (${fmtInt(truck.weight)} lbs)`;
+          });
+        });
+
+        document.getElementById('editTruckWeight').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (Number.isFinite(val) && val >= 0) {
+            const truck = getActiveTruck();
+            truck.weight = val;
+            saveState();
+            ['selectTruckMain', 'selectTruckModal'].forEach((id) => {
+              const opt = document.querySelector(`#${id} option[value="${truck.id}"]`);
+              if (opt) opt.textContent = `${truck.name} (${fmtInt(truck.weight)} lbs)`;
+            });
+            renderCalculations();
+          }
+        });
+
+        // Modal: Add / Edit / Delete Trailer
+        document.getElementById('btnAddTrailer').addEventListener('click', () => {
+          const newId = 'trailer-' + Date.now();
+          trailers.push({
+            id: newId,
+            name: 'Trailer #' + (trailers.length + 1),
+            weight: 29000,
+            tanks: [
+              { gallons: 5300, maxLbs: 31700 },
+              { gallons: 4300, maxLbs: 22000 },
+              { gallons: 5000, maxLbs: 27000 }
+            ]
+          });
+          prefs.activeTrailerId = newId;
+          syncAll(true);
+          document.getElementById('editTrailerNumber').focus();
+        });
+
+        document.getElementById('btnDeleteTrailer').addEventListener('click', (e) => {
+          if (trailers.length <= 1) return;
+          const btn = e.currentTarget;
+          if (!confirmDeleteTrailer) {
+            confirmDeleteTrailer = true;
+            btn.textContent = 'Confirm?';
+            btn.classList.add('confirm');
+            clearTimeout(deleteTimers.trailer);
+            deleteTimers.trailer = setTimeout(() => {
+              confirmDeleteTrailer = false;
+              btn.textContent = 'Delete';
+              btn.classList.remove('confirm');
+            }, 3000);
+            return;
+          }
+          clearTimeout(deleteTimers.trailer);
+          confirmDeleteTrailer = false;
+          btn.textContent = 'Delete';
+          btn.classList.remove('confirm');
+
+          trailers = trailers.filter((t) => t.id !== prefs.activeTrailerId);
+          prefs.activeTrailerId = trailers[0].id;
+          syncAll(true);
+        });
+
+        document.getElementById('editTrailerNumber').addEventListener('input', (e) => {
+          const trailer = getActiveTrailer();
+          trailer.name = e.target.value || 'Trailer';
+          saveState();
+          ['selectTrailerMain', 'selectTrailerModal'].forEach((id) => {
+            const opt = document.querySelector(`#${id} option[value="${trailer.id}"]`);
+            if (opt) opt.textContent = `${trailer.name} (${fmtInt(trailer.weight)} lbs)`;
+          });
+        });
+
+        document.getElementById('editTrailerWeight').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (Number.isFinite(val) && val >= 0) {
+            const trailer = getActiveTrailer();
+            trailer.weight = val;
+            saveState();
+            ['selectTrailerMain', 'selectTrailerModal'].forEach((id) => {
+              const opt = document.querySelector(`#${id} option[value="${trailer.id}"]`);
+              if (opt) opt.textContent = `${trailer.name} (${fmtInt(trailer.weight)} lbs)`;
+            });
+            renderCalculations();
+          }
+        });
+
+        // Modal: Trailer Compartment Gallons & Max Lbs
+        const compInputs = [
+          { idx: 0, galId: 'editT1Gal', maxId: 'editT1Max' },
+          { idx: 1, galId: 'editT2Gal', maxId: 'editT2Max' },
+          { idx: 2, galId: 'editT3Gal', maxId: 'editT3Max' }
+        ];
+
+        compInputs.forEach((c) => {
+          document.getElementById(c.galId).addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            if (Number.isFinite(val) && val > 0) {
+              getActiveTrailer().tanks[c.idx].gallons = val;
+              saveState();
+              renderCalculations();
+            }
+          });
+          document.getElementById(c.maxId).addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            if (Number.isFinite(val) && val >= 0) {
+              getActiveTrailer().tanks[c.idx].maxLbs = val;
+              saveState();
+              renderCalculations();
+            }
+          });
+        });
+
+        // Modal: Permit Gross Limit
+        document.getElementById('editPermitMax').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (Number.isFinite(val) && val >= 0) {
+            prefs.permitMax = val;
+            saveState();
+            renderCalculations();
+          }
+        });
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        bindEvents();
+        syncAll(false);
+      });
+    })();
+  </script>
+</body>
+</html>
